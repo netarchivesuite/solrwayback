@@ -2,8 +2,9 @@
 
 ## [UNRELEASED]
 
-### Added
-* Four new fields (inactive) added to Solr: nsfw_probability, is_nsfw, is_virus and virus_description. Fields are inactive in default solrwayback bundle.
+
+5.6.0
+-----
 
 ### Changed
 * Navigation tracker auto poll increased from 2 seconds to 60 seconds.
@@ -18,6 +19,8 @@
 ### Fixed
 * Navigation history now labels each playback by how the page was actually opened. Before, the first playback after a search was always labelled "SEARCH RESULT CLICKED" and every later one "PLAYBACK LINK CLICKED", so e.g. a second result opened from the same result list was reported as a link click. The action is now decided when the page is shown, from the referrer, the browser's navigation type and link clicks recorded on the previous page. New actions in the export: "TOOLBAR LINK CLICKED", "CALENDAR LINK CLICKED", "PLAYBACK NAVIGATION", "DIRECT NAVIGATION", "BROWSER HISTORY NAVIGATION", "PAGE RELOADED" and "OTHER NAVIGATION". "PLAYBACK LINK CLICKED" now only means a recorded link click in a played back page.
 * Navigation history now records pages that could not be played back because they have never been harvested, as "PLAYBACK FAILED" with the requested URL and date. Missing resources on a page (images, stylesheets etc.) are not recorded.
+
+* Playback fixes for javascript object windows.location.
 
 5.5.0
 -----
