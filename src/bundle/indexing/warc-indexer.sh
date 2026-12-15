@@ -30,7 +30,7 @@ THREADS_DEFAULT="2"
 
 : ${WARCS:="$@"}
 
-: ${INDEXER_JAR:="${WI_HOME}/warc-indexer-3.5.1-jar-with-dependencies.jar"}
+: ${INDEXER_JAR:="${WI_HOME}/warc-indexer-3.5.3-jar-with-dependencies.jar"}
 : ${INDEXER_MEM:="2048M"}
 : ${INDEXER_CONFIG:="${WI_HOME}/config3.conf"}
 : ${INDEXER_CUSTOM:=""} # Custom arguments, e.g. "--collection OurHeritage2020" goes here
@@ -199,10 +199,10 @@ index_warc() {
 
     echo "   - Indexing $WARC"
     mkdir "$WARC_TMP"
-    local CALL="java -Dfile.encoding=UTF-8 -Xmx1024M -Djava.io.tmpdir=\"$WARC_TMP\" -jar \"$INDEXER_JAR\" -c \"$INDEXER_CONFIG\" $INDEXER_CUSTOM -s  \"$SOLR_URL\"  \"$WARC\" &> \"$WARC_LOG\""
+    local CALL="java -Dfile.encoding=UTF-8 -Xmx2048M -Djava.io.tmpdir=\"$WARC_TMP\" -jar \"$INDEXER_JAR\" -c \"$INDEXER_CONFIG\" $INDEXER_CUSTOM -s  \"$SOLR_URL\"  \"$WARC\" &> \"$WARC_LOG\""
     echo "$CALL" >> "$WARC_LOG"
     # Using  >> "$WARC_LOG" 2>&1 instead of &>> to be able to run on machines with bash version 3. Most Macs come with some version of bash 3.
-    java -Dfile.encoding=UTF-8 -Xmx1024M -Djava.io.tmpdir="$WARC_TMP" -jar "$INDEXER_JAR" -c "$INDEXER_CONFIG" $INDEXER_CUSTOM -s  "$SOLR_URL"  "$WARC" >> "$WARC_LOG" 2>&1
+    java -Dfile.encoding=UTF-8 -Xmx2048M -Djava.io.tmpdir="$WARC_TMP" -jar "$INDEXER_JAR" -c "$INDEXER_CONFIG" $INDEXER_CUSTOM -s  "$SOLR_URL"  "$WARC" >> "$WARC_LOG" 2>&1
     local RC=$?
     if [[ $(wc -l < "$WARC_LOG") -eq 1 ]]; then
         mv "$WARC_LOG" "$WARC_FAILED"
