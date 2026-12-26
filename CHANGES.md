@@ -2,6 +2,12 @@
 
 ## [UNRELEASED]
 
+### Added
+* The WARC, expanded WARC and zip exports now support the `groupfield` parameter, as the CSV/JSON/JSONL export already did. When "Grouped search" is enabled in the GUI, these exports now only contain one entry per `url_norm`.
+
+### Fixed
+* The max results limits for exports (`export.csv.maxresults`, `export.warc.maxresults` etc.) are now checked against the number of groups when `groupfield` is used, instead of the ungrouped number of results.
+
 
 5.6.0
 -----

@@ -673,7 +673,7 @@ public class NetarchiveSolrClient {
         return dates;
     }
 
-    /*
+    /**
      * Fast solr method that counts number of results
      */
     public long countResults(String query, String... filterQueries) throws SolrServerException, IOException {
@@ -685,6 +685,29 @@ public class NetarchiveSolrClient {
         solrQuery.setRows(0);
         QueryResponse rsp = solrServer.query(solrQuery, METHOD.POST);
         return rsp.getResults().getNumFound();
+    }
+
+    /**
+     * Count the number of unique values in {@code groupField} for the documents matching the query.
+     * <p>
+     * The count is an estimate. An exact count using {@code group.ngroups} is slow and is wrong for multi shard collections.
+     * 
+     * @param groupField    the field to group on. Must be indexed or have docValues.
+     * @param query         a Solr query.
+     * @param filterQueries optional Solr filter queries.
+     * @return the approximate number of groups.
+     */
+    public long countGroupedResults(String groupField, String query, String... filterQueries)
+            throws SolrServerException, IOException {
+        SolrQuery solrQuery = new SolrQuery(query);
+        solrQuery.set("facet", "false"); // very important. Must overwrite to false. Facets are very slow and expensive.
+        solrQuery.setFilterQueries(filterQueries);
+        solrQuery.setRows(0);
+        solrQuery.set("stats", "true");
+        solrQuery.set("stats.field", "{!cardinality=1.0}" + groupField); // 1.0 = highest accuracy
+        QueryResponse rsp = solrServer.query(solrQuery, METHOD.POST);
+        FieldStatsInfo stats = rsp.getFieldStatsInfo() == null ? null : rsp.getFieldStatsInfo().get(groupField);
+        return stats == null || stats.getCardinality() == null ? 0 : stats.getCardinality();
     }
 
     public String getConcatedTextFromHtmlForQuery(String query,String filterQuery) throws Exception {

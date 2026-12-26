@@ -24,15 +24,17 @@ public class StreamingRawZipExport {
 
     /**
      * Streams content of specific type (e.g. HTML, images, PDF.) to a zip file.
+     * @param groupField  if not null, only the first document in each group is exported.
      * @param query       for solr to extract content from.
      * @param output      represents an output stream, where the zipped content gets delivered.
      */
-    public void getStreamingOutputWithZipOfContent(String query,
+    public void getStreamingOutputWithZipOfContent(String groupField, String query,
                                                    OutputStream output, String... filterQueries) throws IOException {
 
         SRequest request = SRequest.builder()
                 .query(query)
                 .filterQueries(filterQueries)
+                .deduplicateFields(groupField)
                 .fields("crawl_date", "source_file_path", "source_file_offset",
                         "content_type_ext", "content_type", "id", "url");
 

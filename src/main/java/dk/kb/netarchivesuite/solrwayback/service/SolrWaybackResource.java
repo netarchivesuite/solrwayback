@@ -299,39 +299,42 @@ public class SolrWaybackResource {
     @GET
     @Path("/export/warc")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
-    public Response exportWarc(@QueryParam("query") String q, @QueryParam("fq") List<String> fq, @QueryParam("gzip") boolean gzip)
+    public Response exportWarc(@QueryParam("query") String q, @QueryParam("fq") List<String> fq, @QueryParam("gzip") boolean gzip,
+            @QueryParam("groupfield") String groupField)
             throws SolrWaybackServiceException {
 
         // This is also required even if the option is removed on the web-page.
         if (!PropertiesLoaderWeb.ALLOW_EXPORT_WARC) {
             throw new InvalidArgumentServiceException("Export to warc not allowed!");
         }
-        return exportWarcImpl(q, fq, gzip, false, false);
+        return exportWarcImpl(q, fq, gzip, false, false, groupField);
     }
 
     @GET
     @Path("/export/warcExpanded")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
-    public Response exportWarcExpanded(@QueryParam("query") String q, @QueryParam("fq") List<String> fq, @QueryParam("gzip") boolean gzip)
+    public Response exportWarcExpanded(@QueryParam("query") String q, @QueryParam("fq") List<String> fq, @QueryParam("gzip") boolean gzip,
+            @QueryParam("groupfield") String groupField)
             throws SolrWaybackServiceException {
         // This is also required even if the option is removed on the web-page.
         if (!PropertiesLoaderWeb.ALLOW_EXPORT_WARC) {
             throw new InvalidArgumentServiceException("Export to warc not allowed!");
         }
-        return exportWarcImpl(q, fq, gzip, true, true);
+        return exportWarcImpl(q, fq, gzip, true, true, groupField);
     }
 
-    private Response exportWarcImpl(String q, List<String> fqList, boolean gzip, boolean expandResources, boolean avoidDuplicates)
+    private Response exportWarcImpl(String q, List<String> fqList, boolean gzip, boolean expandResources, boolean avoidDuplicates,
+            String groupField)
             throws SolrWaybackServiceException {
         InputStream is = null;
         try {
-            log.debug("Export warc. gzip=" + gzip + " query:" + q + " filterquery:" + fqList);
+            log.debug("Export warc. gzip=" + gzip + " query:" + q + " filterquery:" + fqList + " groupfield:" + groupField);
             DateFormat formatOut = new SimpleDateFormat("yyyy-MM-dd-HH-mm-ss");
             String dateStr = formatOut.format(new Date());
 
             // Map FQ List<String> to String[]
             String[] fqArray = fqList.stream().toArray(String[]::new);
-            is = Facade.exportWarcStreaming(expandResources, avoidDuplicates, gzip, q, fqArray);
+            is = Facade.exportWarcStreaming(expandResources, avoidDuplicates, gzip, groupField, q, fqArray);
 
             String template = "solrwayback_$DATETIME.warc";
             if (gzip) {
@@ -428,19 +431,21 @@ public class SolrWaybackResource {
      * Endpoint that delivers a zip file of content present in query of a specific
      * content type.
      * 
-     * @param query   used to extract WARC entries from solr by.
-     * @param filters appended to the solr query.
+     * @param query      used to extract WARC entries from solr by.
+     * @param groupField optional field to group on. Only the first entry in each group is exported.
+     * @param filters    appended to the solr query.
      * @return a zip file of the exported content.
      */
     @GET
     @Path("/export/zip")
-    public Response exportZipContent(@QueryParam("query") String query, @QueryParam("fq") String... filters)
+    public Response exportZipContent(@QueryParam("query") String query, @QueryParam("groupfield") String groupField,
+            @QueryParam("fq") String... filters)
             throws InvalidArgumentServiceException, SolrServerException, IOException {
         if (!PropertiesLoaderWeb.ALLOW_EXPORT_ZIP) {
             throw new InvalidArgumentServiceException("Zip export is not allowed!");
         }
 
-        StreamingOutput zip = Facade.exportZipContent(query, filters);
+        StreamingOutput zip = Facade.exportZipContent(groupField, query, filters);
 
         return Response.ok(zip).header("Content-Disposition", getDisposition("solrwayback_$DATETIME.zip")).build();
 
