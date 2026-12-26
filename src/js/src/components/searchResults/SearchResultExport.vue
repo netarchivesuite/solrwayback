@@ -168,34 +168,29 @@ export default {
   },
   methods: {
     exportToWARC() {
-     return this.searchStore.searchAppliedFacets ? 
-      `${this.returnExportUrl()}warc?query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}`:
-      `${this.returnExportUrl()}warc?query=${encodeURIComponent(this.searchStore.query)}`
+      return `${this.returnExportUrl()}warc?${this.getSearchParams()}`
     },
     exportToExtendedWARC() {
-      return this.searchStore.searchAppliedFacets ? 
-      `${this.returnExportUrl()}warcExpanded?query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}`:
-      `${this.returnExportUrl()}warcExpanded?query=${encodeURIComponent(this.searchStore.query)}`
+      return `${this.returnExportUrl()}warcExpanded?${this.getSearchParams()}`
     },
     exportToWARCGZ() {
-      return this.searchStore.searchAppliedFacets ? 
-      `${this.returnExportUrl()}warc?gzip=true&query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}` :
-      `${this.returnExportUrl()}warc?gzip=true&query=${encodeURIComponent(this.searchStore.query)}`
+      return `${this.returnExportUrl()}warc?gzip=true&${this.getSearchParams()}`
     },
     exportToExtendedWARCGZ() {
-      return this.searchStore.searchAppliedFacets ? 
-      `${this.returnExportUrl()}warcExpanded?gzip=true&query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}`:
-      `${this.returnExportUrl()}warcExpanded?gzip=true&query=${encodeURIComponent(this.searchStore.query)}`
+      return `${this.returnExportUrl()}warcExpanded?gzip=true&${this.getSearchParams()}`
     },
     exportToCSV() {
-      let fields = this.selectedArray.join(',')
-      const groupFieldParam =  this.exportOptions.grouping ? `&groupfield=${this.exportOptions.grouping}` : ''
-      return this.searchStore.searchAppliedFacets ? 
-      `${this.returnExportUrl()}fields?query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}&fields=${encodeURIComponent(fields)}${groupFieldParam}&flatten=${this.exportOptions.flatten}&format=${this.exportOptions.format}&gzip=${this.exportOptions.gzip}` :
-      `${this.returnExportUrl()}fields?query=${encodeURIComponent(this.searchStore.query)}&fields=${encodeURIComponent(fields)}${groupFieldParam}&flatten=${this.exportOptions.flatten}&format=${this.exportOptions.format}&gzip=${this.exportOptions.gzip}`
+      const fields = this.selectedArray.join(',')
+      return `${this.returnExportUrl()}fields?${this.getSearchParams()}&fields=${encodeURIComponent(fields)}&flatten=${this.exportOptions.flatten}&format=${this.exportOptions.format}&gzip=${this.exportOptions.gzip}`
     },
     exportToZip() {
-         return `${this.returnExportUrl()}zip?query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}`
+      return `${this.returnExportUrl()}zip?${this.getSearchParams()}`
+    },
+    // Query, applied facets and grouping, shared by all exports
+    getSearchParams() {
+      const facets = this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets || []).join('')
+      const grouping = this.exportOptions.grouping ? `&groupfield=${this.exportOptions.grouping}` : ''
+      return `query=${encodeURIComponent(this.searchStore.query)}${facets}${grouping}`
     },
     returnExportUrl() {
       return this.configs.playbackConfig.solrwaybackBaseURL + 'services/export/'

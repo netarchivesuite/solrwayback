@@ -297,6 +297,72 @@ public class SolrStreamDirectTest {
                      11, csv.split("\n").length);
     }
 
+    @Test
+    public void testCountGroupedResults() throws SolrServerException, IOException {
+        NetarchiveSolrClient client = NetarchiveSolrClient.getInstance();
+        assertEquals("Ungrouped", TEST_DOCS, client.countResults("*:*"));
+        assertEquals("Grouped", 10, client.countGroupedResults("url_norm", "*:*"));
+        assertEquals("Grouped with filter", 1, client.countGroupedResults("url_norm", "*:*", "title:title_5"));
+        assertEquals("Grouped without matches", 0, client.countGroupedResults("url_norm", "title:nonexisting"));
+    }
+
+    /**
+     * The export limit must be compared to the number of groups when grouping (issue #432).
+     */
+    @Test
+    public void testExportFieldsLimitGrouped() throws Exception {
+        long oldMax = PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS;
+        try {
+            PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS = 10; // 100 documents, 10 groups
+            String csv = Streams.asString(Facade.exportFields(
+                    "url", false, false, "url_norm", false, "csv", false, "*:*"));
+            assertEquals("Header + 1 line per group", 11, csv.split("\n").length);
+
+            for (String noGroup: new String[]{null, ""}) {
+                assertThrows("Ungrouped export should exceed the limit", InvalidArgumentServiceException.class,
+                             () -> Facade.exportFields("url", false, false, noGroup, false, "csv", false, "*:*"));
+            }
+
+            PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS = 9;
+            assertThrows("Too many groups should exceed the limit", InvalidArgumentServiceException.class,
+                         () -> Facade.exportFields("url", false, false, "url_norm", false, "csv", false, "*:*"));
+        } finally {
+            PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS = oldMax;
+        }
+    }
+
+    @Test
+    public void testExportWarcLimitGrouped() throws Exception {
+        long oldMax = PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS;
+        long oldExpandedMax = PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS;
+        try {
+            PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS = 10;
+            PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS = 10;
+            for (boolean expand: new boolean[]{false, true}) {
+                // Only the limit check is tested: The WARC files for the test documents do not exist
+                Facade.exportWarcStreaming(expand, expand, false, "url_norm", "*:*").close();
+                assertThrows("Ungrouped export should exceed the limit", InvalidArgumentServiceException.class,
+                             () -> Facade.exportWarcStreaming(expand, expand, false, null, "*:*"));
+            }
+        } finally {
+            PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS = oldMax;
+            PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS = oldExpandedMax;
+        }
+    }
+
+    @Test
+    public void testExportZipLimitGrouped() throws Exception {
+        long oldMax = PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS;
+        try {
+            PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS = 10;
+            assertNotNull(Facade.exportZipContent("url_norm", "*:*"));
+            assertThrows("Ungrouped export should exceed the limit", InvalidArgumentServiceException.class,
+                         () -> Facade.exportZipContent(null, "*:*"));
+        } finally {
+            PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS = oldMax;
+        }
+    }
+
     /**
      * Export records with a field ({@code links} that is multi-value.
      */
@@ -447,6 +513,7 @@ public class SolrStreamDirectTest {
         document.addField("source_file_path", "some.warc_" + id);
         document.addField("links", Arrays.asList("http://example.com/everywhere", "http://example.com/mod10_" + id%10));
         document.addField("status_code", "200");
+        document.addField("content_length", 1000);
         document.setField("crawl_date", DateUtils.solrTimestampToJavaDate(CRAWL_TIMES[r.nextInt(CRAWL_TIMES.length)]));
         embeddedServer.add(document);
     }

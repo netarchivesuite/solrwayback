@@ -687,25 +687,23 @@ public class Facade {
      * This method makes use of a streaming export, which means that the results are processed
      * as they are fetched from Solr, allowing for large result sets to be handled without
      * loading everything into memory at once.
-     *
+     * @param expandResources if true, used resources are also exported.
+     * @param ensureUnique  if true, uniqueness of the exported documents is ensured.
+     * @param gzip          if true, each entry in the WARC stream is GZipped.
+     * @param groupField    if not null or blank, only the first document in each group is exported.
+     * @param query         a Solr query.
+     * @param filterqueries optional Solr filter queries.
+     * @return an InputStream where the product is a WARC.
      */
-    public static InputStream exportWarcStreaming(boolean expandResources, boolean ensureUnique, boolean gzip, String query, String... filterqueries)  throws Exception{
+    public static InputStream exportWarcStreaming(boolean expandResources, boolean ensureUnique, boolean gzip, String groupField, String query, String... filterqueries)  throws Exception{
 
-        long max=0;
-        //Check size
-        long results = NetarchiveSolrClient.getInstance().countResults(query, filterqueries);
-        if (!expandResources) {
-            max= PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS;
-            if (results > PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS) {
-                throw new InvalidArgumentServiceException("Number of results("+results+") for warc export exceeds the configured limit: "+PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS);
-            }
-        }
-        else {
-            max= PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS;
-            if (results > PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS) {
-                throw new InvalidArgumentServiceException("Number of results("+results+") for warc expanded export exceeds the configured limit: "+PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS);
-            }
-        }
+        groupField = blankToNull(groupField);
+        // Note: The size check is on the number of documents before resource expansion
+        long max = expandResources ?
+                PropertiesLoaderWeb.EXPORT_WARC_EXPANDED_MAXRESULTS :
+                PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS;
+        validateExportSize(expandResources ? "warc expanded" : "warc", max, groupField, query, filterqueries);
+
         Iterator<SolrDocument> solrDocs = SolrStreamDirect.iterate(
                 SRequest.builder()
                                 .query(query)
@@ -713,6 +711,7 @@ public class Facade {
                                 .fields("source_file_path", "source_file_offset")
                                 .pageSize(100). // TODO: Why so low? The two fields are tiny and single-valued
                         expandResources(expandResources).
+                        deduplicateFields(groupField).
                         ensureUnique(ensureUnique));
 
         return new StreamingSolrWarcExportBufferedInputStream(solrDocs, max, gzip); // Use maximum export results from property-file
@@ -789,12 +788,9 @@ public class Facade {
         // TODO check that only allowed fields are selected!
 
         // Validate result set size
-        long results = NetarchiveSolrClient.getInstance().countResults(query, filterQueries);
-        if (results > PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS) {
-            throw new InvalidArgumentServiceException(
-                    "Number of results("+results+") for " + format + " export exceeds the configured limit: " +
-                    PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS);
-        }
+        groupField = blankToNull(groupField);
+        validateExportSize(format, PropertiesLoaderWeb.EXPORT_CSV_MAXRESULTS, groupField, query, filterQueries);
+
         // Setup request
         SRequest request = SRequest.builder().
                 query(query).
@@ -816,12 +812,43 @@ public class Facade {
     }
 
     /**
+     * Validate that the number of documents to export does not exceed the given limit.
+     * @param exportType    the type of export. Only used for the exception message.
+     * @param maxResults    the maximum number of documents allowed.
+     * @param groupField    if not null, the number of groups is compared to the limit instead of the number of documents.
+     * @param query         a Solr query.
+     * @param filterQueries optional Solr filter queries.
+     * @throws InvalidArgumentServiceException if the limit is exceeded.
+     */
+    private static void validateExportSize(
+            String exportType, long maxResults, String groupField, String query, String... filterQueries)
+            throws InvalidArgumentServiceException, SolrServerException, IOException {
+                
+        long results = NetarchiveSolrClient.getInstance().countResults(query, filterQueries);
+        // The heavier group count is only needed above the limit as there are never more groups than documents.
+        if (groupField != null && results > maxResults) {
+            results = NetarchiveSolrClient.getInstance().countGroupedResults(groupField, query, filterQueries);
+        }
+        if (results > maxResults) {
+            throw new InvalidArgumentServiceException(
+                    "Number of results(" + results + ") for " + exportType + " export" +
+                    (groupField == null ? "" : " grouped by " + groupField) +
+                    " exceeds the configured limit: " + maxResults);
+        }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.trim().isEmpty() ? null : s.trim();
+    }
+
+    /**
      * Export content from WARC files to zip that are present in solr query. Can be used to extract files such as HTML, images or PDFs.
+     * @param groupField    if not null or blank, only the first document with content in each group is exported.
      * @param query         used to query solr for warc entries to export.
      * @param filterQueries appended to query.
      * @return              a streaming output containing a zip of all exported files.
      */
-    public static StreamingOutput exportZipContent(String query, String... filterQueries)
+    public static StreamingOutput exportZipContent(String groupField, String query, String... filterQueries)
             throws SolrServerException, IOException, InvalidArgumentServiceException {
         if (!PropertiesLoaderWeb.ALLOW_EXPORT_ZIP){
             throw new InvalidArgumentServiceException("Zip export is not allowed.");
@@ -829,19 +856,18 @@ public class Facade {
 
         // Add filter for content length < 0 to filter out redirects.
         String combinedFilters = SolrUtils.combineFilterQueries("content_length", "[1 TO *]", filterQueries);
-        // Validate result set size
-        long results = NetarchiveSolrClient.getInstance().countResults(query, combinedFilters);
-        log.info("Started Zip Content Export for query: '{}', with the following filter queries: '{}'. Found '{}' entries for export.",
-                query, combinedFilters, results);
-        if (results > PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS) {
-            throw new InvalidArgumentServiceException(
-                    "Number of ("+results+") for zip export exceeds the configured limit: " +
-                            PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS);
-        }
+        final String group = blankToNull(groupField);
+        log.info("Started Zip Content Export for query: '{}', with the following filter queries: '{}' and groupField: '{}'.",
+                query, combinedFilters, group);
+        validateExportSize("zip", PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS, group, query, combinedFilters);
+
+        // When grouping, entries without content must be removed before the first document in each group is selected.
+        // Otherwise a redirect could be chosen over a document with content.
+        String[] exportFilters = group == null ? filterQueries : new String[]{combinedFilters};
 
         StreamingRawZipExport zipExporter = new StreamingRawZipExport();
 
-        return output -> zipExporter.getStreamingOutputWithZipOfContent(query, output, filterQueries);
+        return output -> zipExporter.getStreamingOutputWithZipOfContent(group, query, output, exportFilters);
     }
 
 
