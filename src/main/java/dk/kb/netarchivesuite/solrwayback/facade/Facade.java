@@ -666,6 +666,10 @@ public class Facade {
 
     /**
      * Search images both directly and through webpages. Export the result as WARC entries.
+     * <p>
+     * This performs the same search as {@link #findImages(String, String...)}, but is not limited to the 500 images
+     * shown in the GUI. As images are resolved while streaming, the total number is not known up front: If there are
+     * more than {@link PropertiesLoaderWeb#EXPORT_WARC_MAXRESULTS} images, the export stops at that limit.
      * @param avoidDuplicates if true, duplicates are removed, based on image hash.
      *                        This requires holding a Set with all hashes from the result set in memory.
      * @param gzip if true each entry in the WARC stream is GZIPped.
@@ -676,10 +680,29 @@ public class Facade {
      * @see Facade#findImages(String, String...)
      */
     public static InputStream exportImages(boolean avoidDuplicates, boolean gzip, String query, String... filterqueries) {
-        // TODO: This has goFast==false and will be accurate but slow. Should it be an option?
-        Stream<SolrDocument> imageDocs = ContentStreams.findImages(avoidDuplicates, true,50, query, filterqueries);
+        long max = PropertiesLoaderWeb.EXPORT_WARC_MAXRESULTS;
+        // goFast==true to match the images shown in the GUI
+        Stream<SolrDocument> imageDocs =
+                ContentStreams.findImages(avoidDuplicates, true, 50, query, filterqueries).limit(max);
 
-        return new StreamingSolrWarcExportBufferedInputStream(imageDocs, Integer.MAX_VALUE, gzip);
+        return new StreamingSolrWarcExportBufferedInputStream(imageDocs, max, gzip);
+    }
+
+    /**
+     * Search images both directly and through webpages. Export the image files as a ZIP.
+     * <p>
+     * Uses the same search as {@link #exportImages}. If there are more than
+     * {@link PropertiesLoaderWeb#EXPORT_ZIP_MAXRESULTS} images, the export stops at that limit.
+     * @param avoidDuplicates if true, duplicates are removed, based on image hash.
+     * @param query image search query.
+     * @param filterQueries Solr filter queries.
+     * @return a streaming output containing a zip of the images.
+     */
+    public static StreamingOutput exportImagesZip(boolean avoidDuplicates, String query, String... filterQueries) {
+        return output -> new StreamingRawZipExport().writeZip(
+                ContentStreams.findImages(avoidDuplicates, true, 50, query, filterQueries).
+                        limit(PropertiesLoaderWeb.EXPORT_ZIP_MAXRESULTS),
+                output);
     }
 
     /**

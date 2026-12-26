@@ -446,6 +446,64 @@ public class SolrWaybackResource {
 
     }
 
+    /**
+     * Export the result of an image search as WARC. Contrary to the image search in the GUI, this is not limited to
+     * 500 images, but to the configured maximum for WARC exports.
+     *
+     * @param query   image search query, as used by the image search in the GUI.
+     * @param filters optional Solr filter queries.
+     * @param gzip    if true, the WARC records are gzipped.
+     * @return a WARC with the images.
+     */
+    @GET
+    @Path("/export/images")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    public Response exportImages(@QueryParam("query") String query, @QueryParam("gzip") boolean gzip, @QueryParam("fq") List<String> filters)
+            throws SolrWaybackServiceException {
+        // This is also required even if the option is removed on the web-page.
+        if (!PropertiesLoaderWeb.ALLOW_EXPORT_WARC) {
+            throw new InvalidArgumentServiceException("Export to WARC is not allowed!");
+        }
+        validateImageExportQuery(query);
+        try {
+            log.debug("Export images as WARC. gzip={}, query:'{}', filterquery:{}", gzip, query, filters);
+            InputStream is = Facade.exportImages(true, gzip, query, filters.toArray(new String[0]));
+            String template = "solrwayback_images_$DATETIME.warc" + (gzip ? ".gz" : "");
+            return Response.ok(is).header("Content-Disposition", getDisposition(template)).build();
+        } catch (Exception e) {
+            log.error("Error when exporting images as warc", e);
+            throw handleServiceExceptions(e);
+        }
+    }
+
+    /**
+     * Export the result of an image search as a zip file with the images. Contrary to the image search in the GUI,
+     * this is not limited to 500 images, but to the configured maximum for zip exports.
+     *
+     * @param query   image search query, as used by the image search in the GUI.
+     * @param filters optional Solr filter queries.
+     * @return a zip file with the images.
+     */
+    @GET
+    @Path("/export/images/zip")
+    public Response exportImagesZip(@QueryParam("query") String query, @QueryParam("fq") List<String> filters)
+            throws SolrWaybackServiceException {
+        // This is also required even if the option is removed on the web-page.
+        if (!PropertiesLoaderWeb.ALLOW_EXPORT_ZIP) {
+            throw new InvalidArgumentServiceException("Zip export is not allowed!");
+        }
+        validateImageExportQuery(query);
+        log.debug("Export images as zip. Query: '{}', filterquery: '{}'", query, filters);
+        StreamingOutput zip = Facade.exportImagesZip(true, query, filters.toArray(new String[0]));
+        return Response.ok(zip).header("Content-Disposition", getDisposition("solrwayback_images_$DATETIME.zip")).build();
+    }
+
+    private static void validateImageExportQuery(String query) throws InvalidArgumentServiceException {
+        if (query == null || query.trim().isEmpty()) {
+            throw new InvalidArgumentServiceException("A query is required for image export");
+        }
+    }
+
     /*
      * // * This will be called from solrwayback page views, when resources can not
      * be resolved (not harvested)

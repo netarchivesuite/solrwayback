@@ -48,6 +48,12 @@ import java.util.zip.GZIPOutputStream;
 public class ContentStreams {
     private static final Logger log = LoggerFactory.getLogger(ContentStreams.class);
 
+    /**
+     * The fields delivered for images by {@link #findImages}: {@link SolrUtils#arcEntryDescriptorFieldList} extended
+     * with the file extension, which is used for naming the files in ZIP exports.
+     */
+    public static final String IMAGE_FIELDS = SolrUtils.arcEntryDescriptorFieldList + ",content_type_ext";
+
     public enum FORMAT {
         /** Comma Separated Values. */
         csv,
@@ -75,7 +81,7 @@ public class ContentStreams {
      * @param query       a query for images.
      * @param filterQueries 0 or more Solr queries.
      * @return a stream of SolrDocuments representing images, containing the fields from
-     *         {@link SolrUtils#arcEntryDescriptorFieldList}.
+     *         {@link #IMAGE_FIELDS}.
      */
     public static Stream<SolrDocument> findImages(
             boolean attemptUnique, boolean goFast, int maxImagesPerPage, String query, String... filterQueries) {
@@ -106,7 +112,7 @@ public class ContentStreams {
                 query(query).
                 shardDivide("never"). // We are conservative here
                 filterQueries(SolrUtils.extend("content_type_norm:image", filterQueries)).
-                fields(SolrUtils.arcEntryDescriptorFieldList);
+                fields(IMAGE_FIELDS);
         if (goFast) { // TODO: Consider if this should be an explicit option instead
             directImagesReq.useCachingClient(true);
         }
@@ -151,7 +157,7 @@ public class ContentStreams {
     /**
      * Creates a callable delivering up to maxImages {@link SolrDocument}s for images listed in
      * {@code links_images} for the given htmlPage. The documents will contain the fields from
-     * {@link SolrUtils#arcEntryDescriptorFieldList}.
+     * {@link #IMAGE_FIELDS}.
      * The images are searched using {@link SRequest#timeProximityDeduplication(String, String)}
      * meaning that only one instance of a given image URL is returned, with preference to the one nearest in time to
      * the htmlPage.
@@ -174,7 +180,7 @@ public class ContentStreams {
                 filterQueries("content_type_norm:image",   // only images
                               SolrUtils.NO_REVISIT_FILTER, // No binary for revisits.
                               "image_size:[2000 TO *]").   // No small images. (fillers etc.)
-                fields(SolrUtils.arcEntryDescriptorFieldList). // Contains hash used for uniqueness
+                fields(IMAGE_FIELDS). // Contains hash used for uniqueness
                 timeProximityDeduplication(isotime, "url_norm").
                 shardDivide("never"). // Conservatice choise. Maybe too conservative?
                 maxResults(maxImages); // No sense in returning more than maxImages from a sub-request
@@ -214,7 +220,7 @@ public class ContentStreams {
                 filterQueries("content_type_norm:image",   // Only images
                               SolrUtils.NO_REVISIT_FILTER, // No binary for revisits.
                               "image_size:[2000 TO *]").   // No small images. (fillers etc.)
-                fields(SolrUtils.arcEntryDescriptorFieldList). // Contains hash used for uniqueness
+                fields(IMAGE_FIELDS). // Contains hash used for uniqueness
                         deduplicateFields("url_norm");
     }
 

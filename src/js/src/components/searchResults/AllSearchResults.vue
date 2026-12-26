@@ -4,7 +4,8 @@
       <search-facet-options v-if="this.searchStore.results.searchType === 'post'" />
     </div>
     <div class="resultContainer">
-      <search-result-export v-if="configs" :configs="configs" />
+      <!-- Export is not supported for similar images (PDQ), as there is no query to export -->
+      <search-result-export v-if="configs && this.searchStore.results.searchType !== 'pdqImage'" :configs="configs" />
       <h2>Results</h2><button title="Visualize result"
                               type="button"
                               class="visualizeButton"
