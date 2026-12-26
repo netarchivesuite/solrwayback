@@ -36,11 +36,22 @@ public class StreamingRawZipExport {
                 .fields("crawl_date", "source_file_path", "source_file_offset",
                         "content_type_ext", "content_type", "id", "url");
 
+        writeZip(request.stream(), output);
+    }
+
+    /**
+     * Streams the content of the WARC records referenced by the given documents to a zip file.
+     * @param solrDocs    the documents to export. They MUST include the fields {@code id}, {@code url},
+     *                    {@code content_type}, {@code source_file_path} and {@code source_file_offset} and should
+     *                    include {@code content_type_ext}. The stream is closed after use.
+     * @param output      represents an output stream, where the zipped content gets delivered.
+     */
+    public void writeZip(Stream<SolrDocument> solrDocs, OutputStream output) throws IOException {
         ZipOutputStream zos = new ZipOutputStream(output);
         WarcMetadataFromSolr warcMetadata = new WarcMetadataFromSolr();
 
         long streamedDocs;
-        try (Stream<SolrDocument> docs = request.stream()) {
+        try (Stream<SolrDocument> docs = solrDocs) {
             streamedDocs = docs
                     .map(doc -> extractMetadata(doc, warcMetadata))
                     .map(StreamingRawZipExport::safeGetArcEntry)

@@ -2,6 +2,14 @@
 
 ## [UNRELEASED]
 
+### Added
+* Image search results can now be exported as WARC, WARC.GZ and ZIP. Two new endpoints: `GET services/export/images?query=<query>&gzip=<true|false>` and `GET services/export/images/zip?query=<query>`. All matching images are exported, not only the up to 500 shown, limited by `export.warc.maxresults` and `export.zip.maxresults`.
+
+### Fixed
+* Export from an image search exported the result of a plain search for the same query instead of the images. Part of https://github.com/netarchivesuite/solrwayback/issues/233
+* Export options are no longer shown for "Search for similar images", where the export was performed with an empty query.
+* The limit for ZIP export is now read from `export.zip.maxresults` in solrwaybackweb.properties. Before, that property was ignored and `export.csv.maxresults` was used instead. With the default properties this lowers the ZIP limit from 10M to 1M.
+
 
 5.6.0
 -----

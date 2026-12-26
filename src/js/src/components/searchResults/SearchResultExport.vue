@@ -1,6 +1,30 @@
 <template>
   <div>
-    <div v-if="configs.exportOptions.warcAllowed === 'true' || configs.exportOptions.csvAllowed === 'true' || configs.exportOptions.zipAllowed === 'true'" class="downloadSearchResultDropdown">
+    <!-- Image search has its own exports, as the images are resolved differently from a standard search -->
+    <div v-if="isImageSearch && (configs.exportOptions.warcAllowed === 'true' || configs.exportOptions.zipAllowed === 'true')" class="downloadSearchResultDropdown">
+      <div class="downloadSearchResultButton">
+        See available export options
+      </div>
+      <a v-if="configs.exportOptions.warcAllowed === 'true'"
+         class="exportButton"
+         :title="imageExportTitle"
+         :href="exportImagesToWARC(false)">
+        WARC export (all images)
+      </a>
+      <a v-if="configs.exportOptions.warcAllowed === 'true'"
+         class="exportButton"
+         :title="imageExportTitle"
+         :href="exportImagesToWARC(true)">
+        WARC.GZ export (all images)
+      </a>
+      <a v-if="configs.exportOptions.zipAllowed === 'true'"
+         class="exportButton"
+         :title="imageExportTitle"
+         :href="exportImagesToZip()">
+        Zip content export (all images)
+      </a>
+    </div>
+    <div v-else-if="!isImageSearch && (configs.exportOptions.warcAllowed === 'true' || configs.exportOptions.csvAllowed === 'true' || configs.exportOptions.zipAllowed === 'true')" class="downloadSearchResultDropdown">
       <div class="downloadSearchResultButton">
         See available export options
       </div>
@@ -145,6 +169,7 @@ export default {
       csvExportOpen:false,
       selectedArray:[],
       nonSelectedArray:[],
+      imageExportTitle:'Exports all images matching the search, up to the configured export limit. This can be more than the images shown.',
       exportOptions: {
         grouping:'',
         flatten:false,
@@ -159,7 +184,11 @@ export default {
     //   searchAppliedFacets: state => state.Search.searchAppliedFacets,
     //   solrSettings: state => state.Search.solrSettings
     // })
-    ...mapStores(useSearchStore)
+    ...mapStores(useSearchStore),
+    // Based on the shown results, as the search settings can be changed without performing a new search
+    isImageSearch() {
+      return this.searchStore.results.searchType === 'image'
+    }
   },
   mounted () {
     this.selectedArray = this.getSplitFieldsSelected(this.configs.exportOptions.csvFields)
@@ -196,6 +225,13 @@ export default {
     },
     exportToZip() {
          return `${this.returnExportUrl()}zip?query=${encodeURIComponent(this.searchStore.query)}${this.getEncodedAppliedFacets(this.searchStore.searchAppliedFacets).join('')}`
+    },
+    // Facets are not sent for images, as the image search does not use them
+    exportImagesToWARC(gzip) {
+      return `${this.returnExportUrl()}images?gzip=${gzip}&query=${encodeURIComponent(this.searchStore.query)}`
+    },
+    exportImagesToZip() {
+      return `${this.returnExportUrl()}images/zip?query=${encodeURIComponent(this.searchStore.query)}`
     },
     returnExportUrl() {
       return this.configs.playbackConfig.solrwaybackBaseURL + 'services/export/'
